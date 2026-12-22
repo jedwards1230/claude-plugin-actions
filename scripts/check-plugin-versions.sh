@@ -92,7 +92,7 @@ get_changed_plugins() {
 marketplace_changed() {
     local base_ref="$1"
 
-    git diff --name-only "${base_ref}"...HEAD -- "${MARKETPLACE_FILE}" 2>/dev/null | grep -q . && return 0 || return 1
+    [[ -n "$(git diff --name-only "${base_ref}"...HEAD -- "${MARKETPLACE_FILE}" 2>/dev/null)" ]]
 }
 
 # Check if a plugin is new (doesn't exist in base ref)

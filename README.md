@@ -17,7 +17,7 @@ Validates plugin marketplace hygiene on every push and pull request:
 - No `version` field on marketplace plugin entries (silently ignored per the [plugins reference](https://code.claude.com/docs/en/plugins-reference#version-resolution-and-release-channels); `plugin.json` is the source of truth)
 - Posts a PR comment summarizing added / removed / updated plugins
 
-The check logic lives in [`scripts/check-plugin-versions.sh`](scripts/check-plugin-versions.sh). The reusable workflow self-checks-out this repo at the same ref the caller used, so the workflow YAML and bundled script never drift.
+The check logic lives in [`scripts/check-plugin-versions.sh`](scripts/check-plugin-versions.sh). The reusable workflow checks out the script at its own commit, so the ref you pin covers both, and the run fails if it can't.
 
 #### Inputs
 
@@ -25,7 +25,7 @@ The check logic lives in [`scripts/check-plugin-versions.sh`](scripts/check-plug
 |-------|-------------|---------|
 | `marketplace-path` | Path to `marketplace.json` relative to repo root | `.claude-plugin/marketplace.json` |
 | `plugins-dir` | Directory containing plugin subdirectories (matches `metadata.pluginRoot`) | `plugins` |
-| `base-ref` | Git ref to compare against | PR base SHA, or `HEAD~1` on push |
+| `base-ref` | Git ref to compare against. Name a branch as `origin/<branch>`; a ref that does not exist fails the check | PR base SHA, or `HEAD~1` on push |
 | `post-pr-comment` | Post a PR comment summarizing plugin changes | `true` |
 
 #### Consumer usage

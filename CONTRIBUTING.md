@@ -19,7 +19,7 @@ shellcheck scripts/*.sh
 
 When you change a rule in `check-plugin-versions.sh`, add or update its case in `smoke-test.sh`. Each case asserts the exact exit code and message.
 
-CI also calls `check-plugin-versions.yml` itself, with custom paths and PR comments off, against the fixture in `tests/marketplace/`. It uses the workflow file and script from your PR. It covers a passing check only, because a rejected one would turn the CI run red, and it can't show which script version a caller in another repo gets.
+CI also calls `check-plugin-versions.yml` itself, with custom paths and PR comments off, against the fixture in `tests/marketplace/`. It uses the workflow file and script from your PR. It covers a passing check only, because a rejected one would turn the CI run red. The call also runs inside this repo, so if you change how the workflow checks out its script, try it from another repo: pin a caller to your commit on a temporary branch and check that its log shows `Script commit:` with that SHA.
 
 ## Documentation
 

@@ -95,6 +95,23 @@ edit "$MARKETPLACE_PATH" '.metadata.version = "1.0.1"'
 commit "plugin changed at custom paths, plugin.json not bumped"
 expect "rejects a missing bump at custom paths" 1 "plugin.json version not bumped for foo" HEAD~1
 
+new_repo "${DEFAULT_PATHS[@]}"
+expect "reports an unknown base ref as 2" 2 "Base ref 'missing' not found" missing
+expect "checks a first commit against the empty tree" 0 "New plugin detected" "$(git hash-object -t tree /dev/null)"
+
+git tag base
+git checkout -q --orphan unrelated
+echo "change" > "$PLUGINS_DIR/foo/README.md"
+edit "$MARKETPLACE_PATH" '.metadata.version = "1.0.1"'
+commit "missing bump on a branch with no common history"
+expect "rejects a missing bump with no merge base" 1 "plugin.json version not bumped for foo" base
+
+new_repo "${DEFAULT_PATHS[@]}"
+git rm -q --cached "$MARKETPLACE_PATH"
+git commit -q -m "no marketplace yet"
+commit "marketplace added"
+expect "accepts a new marketplace file" 0 "metadata.version bumped:  -> 1.0.0" HEAD~1
+
 expect "reports a usage error as 2" 2 "Usage:"
 
 if [[ "$FAILURES" -gt 0 ]]; then

@@ -11,7 +11,9 @@
 # fails if it finds a `version` field on any marketplace plugin entry.
 #
 # Usage: ./scripts/check-plugin-versions.sh <base-ref>
-#   base-ref: Git reference to compare against (e.g., origin/main)
+#   base-ref: Git reference to compare against (e.g., origin/main). Changes are
+#             taken from its merge base with HEAD, or from the ref itself when
+#             there is none (unrelated histories, or the empty tree).
 #
 # Environment variables:
 #   MARKETPLACE_PATH  Path to marketplace.json (default: .claude-plugin/marketplace.json)
@@ -20,7 +22,7 @@
 # Exit codes:
 #   0 - All checks passed
 #   1 - Version validation failed
-#   2 - Script error (missing dependencies, invalid arguments)
+#   2 - Script error (missing dependencies, invalid arguments, unknown base ref)
 
 set -euo pipefail
 
@@ -32,6 +34,7 @@ NC='\033[0m'
 MARKETPLACE_FILE="${MARKETPLACE_PATH:-.claude-plugin/marketplace.json}"
 PLUGINS_DIR="${PLUGINS_DIR:-plugins}"
 ERRORS_FOUND=0
+DIFF_BASE=""
 
 declare -a PLUGIN_RESULTS=()
 declare -a ERROR_MESSAGES=()
@@ -58,6 +61,30 @@ info() {
     echo -e "${YELLOW}$1${NC}"
 }
 
+# Set DIFF_BASE, the commit or tree to diff HEAD against. An unknown ref is a
+# script error: diffing against it would look like "no changes".
+# Arguments: $1 = base ref
+resolve_diff_base() {
+    local base_ref="$1"
+
+    if ! git rev-parse --quiet --verify "${base_ref}^{tree}" > /dev/null; then
+        error "Base ref '${base_ref}' not found"
+        error "  Fetch it first, and name a remote branch in full (e.g., origin/main)"
+        exit 2
+    fi
+
+    DIFF_BASE=$(git merge-base "$base_ref" HEAD 2>/dev/null) || DIFF_BASE="$base_ref"
+}
+
+# List files under a path that differ between DIFF_BASE and HEAD
+# Arguments: $1 = path
+changed_files() {
+    git diff --name-only "$DIFF_BASE" HEAD -- "$1" || {
+        error "git diff against ${DIFF_BASE} failed" >&2
+        exit 2
+    }
+}
+
 # Get version from plugin.json at a specific git ref
 # Arguments: $1 = plugin name, $2 = git ref
 get_plugin_version() {
@@ -77,22 +104,22 @@ get_metadata_version() {
 }
 
 # Get list of changed plugins from git diff
-# Arguments: $1 = base ref
 get_changed_plugins() {
-    local base_ref="$1"
+    local files
+    files=$(changed_files "${PLUGINS_DIR}/") || exit 2
 
-    git diff --name-only "${base_ref}"...HEAD -- "${PLUGINS_DIR}/" 2>/dev/null | \
+    echo "$files" | \
         grep -E "^${PLUGINS_DIR}/[^/]+/" | \
         sed "s|^${PLUGINS_DIR}/\([^/]*\)/.*|\1|" | \
         sort -u || true
 }
 
 # Check if marketplace.json itself was changed
-# Arguments: $1 = base ref
 marketplace_changed() {
-    local base_ref="$1"
+    local files
+    files=$(changed_files "$MARKETPLACE_FILE") || exit 2
 
-    [[ -n "$(git diff --name-only "${base_ref}"...HEAD -- "${MARKETPLACE_FILE}" 2>/dev/null)" ]]
+    [[ -n "$files" ]]
 }
 
 # Check if a plugin is new (doesn't exist in base ref)
@@ -333,14 +360,16 @@ main() {
     echo "Plugins dir:      ${PLUGINS_DIR}"
     echo "Comparing HEAD against ${base_ref}"
 
+    resolve_diff_base "$base_ref"
+
     # Always enforce: marketplace.json plugin entries must not set `version`
     check_no_marketplace_plugin_versions || true
 
     local changed_plugins
-    changed_plugins=$(get_changed_plugins "$base_ref")
+    changed_plugins=$(get_changed_plugins) || exit 2
 
     if [[ -z "$changed_plugins" ]]; then
-        if marketplace_changed "$base_ref"; then
+        if marketplace_changed; then
             info "No plugin files changed, but marketplace.json was modified"
             check_metadata_version "$base_ref" || true
         else

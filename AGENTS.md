@@ -28,7 +28,7 @@ CHANGELOG.md                   # Points to GitHub Releases; versioning policy
 2. **`plugin.json` version bumped** — any changed file under `plugins/<name>/` requires a version bump in `plugins/<name>/.claude-plugin/plugin.json`.
 3. **`metadata.version` bumped** — `marketplace.json`'s `metadata.version` must be incremented whenever any plugin changes.
 
-The reusable workflow self-checks-out this repo at `github.job_workflow_sha` so the YAML and bundled script are always in sync.
+The reusable workflow checks out this repo at `job.workflow_sha`, its own commit, so a caller's pin covers the script too. Keep the step that verifies it: with an empty ref, checkout silently uses `main`.
 
 ## Running Checks Locally
 
@@ -42,7 +42,7 @@ Environment variables (both optional):
 - `MARKETPLACE_PATH` — path to `marketplace.json` (default: `.claude-plugin/marketplace.json`)
 - `PLUGINS_DIR` — plugin root directory (default: `plugins`)
 
-Exit codes: `0` = pass, `1` = version error, `2` = script/dependency error.
+Exit codes: `0` = pass, `1` = version error, `2` = script error (missing dependency, bad arguments, unknown base ref).
 
 ## Consumer Usage
 

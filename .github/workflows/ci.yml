@@ -1,6 +1,6 @@
-# Validates the bundled script (the consumer contract) on every push and PR.
-# Runs shellcheck and a smoke test that exercises the version-bump check
-# against a tiny fixture repo with both passing and failing cases.
+# Validates the bundled script and the reusable workflow (the consumer contract)
+# on every push and PR: shellcheck, a smoke test of the script's accept and
+# reject cases, and a call of check-plugin-versions.yml against tests/marketplace.
 
 name: CI
 
@@ -37,77 +37,74 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: action
-      - name: Build fixture and exercise script
+      - run: ./scripts/smoke-test.sh
+
+  # Calls the workflow the way a consumer does, using this commit's workflow file
+  # and script. It can't show which script version a consumer in another repo
+  # gets: with no ref resolved, checkout picks this commit here but main there.
+  # The base is a tag older than the fixture, so the fixture always counts as a
+  # changed plugin.
+  reusable-workflow:
+    name: Reusable workflow
+    permissions:
+      contents: read
+      pull-requests: write # declared by the called workflow
+    uses: ./.github/workflows/check-plugin-versions.yml
+    with:
+      marketplace-path: tests/marketplace/catalog.json
+      plugins-dir: tests/marketplace/extensions
+      base-ref: v0.1.0
+      post-pr-comment: false
+
+  # A dropped plugins-dir input still passes above, so read what the call did.
+  reusable-workflow-result:
+    name: Reusable workflow result
+    needs: reusable-workflow
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Check that the inputs took effect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          SCRIPT="$GITHUB_WORKSPACE/action/scripts/check-plugin-versions.sh"
+          job=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs" \
+            --jq '.jobs[] | select(.name | startswith("Reusable workflow / "))')
+          # curl, because gh api refuses output with terminal colors
+          log=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GH_REPO/actions/jobs/$(jq -r .id <<< "$job")/logs")
 
-          TMP=$(mktemp -d)
-          cd "$TMP"
-          git init -q -b main
-          git config user.email ci@test
-          git config user.name ci
+          for text in \
+            "Marketplace file: tests/marketplace/catalog.json" \
+            "Plugins dir:      tests/marketplace/extensions" \
+            "Comparing HEAD against v0.1.0" \
+            "Changed plugins: demo" \
+            "Checking plugin: demo"; do
+            grep -qF "$text" <<< "$log" || { echo "::error::Not in the job log: $text"; exit 1; }
+          done
 
-          mkdir -p .claude-plugin plugins/foo/.claude-plugin
-
-          cat > .claude-plugin/marketplace.json <<'JSON'
-          {
-            "name": "test",
-            "owner": {"name": "test"},
-            "metadata": {"version": "1.0.0"},
-            "plugins": [
-              {"name": "foo", "source": "./plugins/foo", "description": "test"}
-            ]
-          }
-          JSON
-
-          cat > plugins/foo/.claude-plugin/plugin.json <<'JSON'
-          {"name": "foo", "version": "0.1.0", "description": "test"}
-          JSON
-
-          git add -A && git commit -q -m "initial"
-
-          # Case 1: plugin file changed but version NOT bumped → expect FAIL
-          echo "  " >> plugins/foo/.claude-plugin/plugin.json
-          git add -A && git commit -q -m "change without bump"
-          if "$SCRIPT" HEAD~1; then
-            echo "::error::Script should have rejected unchanged version"
-            exit 1
-          fi
-          echo "PASS Case 1: rejected missing version bump"
-
-          # Case 2: both plugin version AND marketplace.metadata.version bumped → expect PASS
-          jq '.version = "0.1.1"' plugins/foo/.claude-plugin/plugin.json > /tmp/p
-          mv /tmp/p plugins/foo/.claude-plugin/plugin.json
-          jq '.metadata.version = "1.0.1"' .claude-plugin/marketplace.json > /tmp/m
-          mv /tmp/m .claude-plugin/marketplace.json
-          git add -A && git commit -q -m "bump versions"
-          if ! "$SCRIPT" HEAD~1; then
-            echo "::error::Script should have accepted proper bumps"
-            exit 1
-          fi
-          echo "PASS Case 2: accepted proper version bump"
-
-          # Case 3: no plugin changes → expect PASS (no-op)
-          echo "# unrelated" >> README-test.md
-          git add -A && git commit -q -m "unrelated change"
-          if ! "$SCRIPT" HEAD~1; then
-            echo "::error::Script should accept commits with no plugin changes"
-            exit 1
-          fi
-          echo "PASS Case 3: accepted commit with no plugin changes"
+          for step in "Detect plugin changes for PR comment" "Post PR comment"; do
+            conclusion=$(jq -r --arg s "$step" '.steps[] | select(.name == $s) | .conclusion' <<< "$job")
+            [[ "$conclusion" == "skipped" ]] || { echo "::error::'$step' was '$conclusion', expected skipped"; exit 1; }
+          done
+          echo "Custom paths were checked and the comment steps were skipped"
 
   ci:
     name: CI
     if: always()
-    needs: [shellcheck, smoke-test]
+    needs: [shellcheck, smoke-test, reusable-workflow, reusable-workflow-result]
     runs-on: ubuntu-latest
     steps:
       - name: Check results
         run: |
-          results=("${{ needs.shellcheck.result }}" "${{ needs.smoke-test.result }}")
+          results=(
+            "${{ needs.shellcheck.result }}"
+            "${{ needs.smoke-test.result }}"
+            "${{ needs.reusable-workflow.result }}"
+            "${{ needs.reusable-workflow-result.result }}"
+          )
           for r in "${results[@]}"; do
             if [[ "$r" == "failure" || "$r" == "cancelled" ]]; then
               echo "CI failed"

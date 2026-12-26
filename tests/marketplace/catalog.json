@@ -1,0 +1,8 @@
+{
+  "name": "ci-fixture",
+  "owner": { "name": "claude-plugin-actions" },
+  "metadata": { "version": "1.0.0" },
+  "plugins": [
+    { "name": "demo", "source": "./extensions/demo", "description": "CI fixture, not a real plugin" }
+  ]
+}

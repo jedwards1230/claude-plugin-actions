@@ -80,7 +80,4 @@ Manual dispatch is supported with `bump_type` and optional `dry_run` inputs.
 
 ## Action Version Pins
 
-Current pinned versions (update these when Dependabot bumps them):
-- `actions/checkout@v6`
-- `softprops/action-gh-release@v3`
-- `ludeeus/action-shellcheck@00cae500b08a931fb5698e11e79bfbd38e612a38` (SHA-pinned)
+Third-party actions are pinned to a full commit SHA with a version comment, and Dependabot bumps them. The [workflow files](.github/workflows/) are the only list of current pins. Keep `check-plugin-versions.yml` SHA-pinned: a caller repo that requires SHA pins rejects it otherwise.

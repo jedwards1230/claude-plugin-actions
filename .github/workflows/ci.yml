@@ -40,8 +40,7 @@ jobs:
       - run: ./scripts/smoke-test.sh
 
   # Calls the workflow the way a consumer does, using this commit's workflow file
-  # and script. It can't show which script version a consumer in another repo
-  # gets: with no ref resolved, checkout picks this commit here but main there.
+  # and script.
   # The base is a tag older than the fixture, so the fixture always counts as a
   # changed plugin.
   reusable-workflow:
@@ -77,6 +76,7 @@ jobs:
             "$GITHUB_API_URL/repos/$GH_REPO/actions/jobs/$(jq -r .id <<< "$job")/logs")
 
           for text in \
+            "Script commit: $GITHUB_SHA" \
             "Marketplace file: tests/marketplace/catalog.json" \
             "Plugins dir:      tests/marketplace/extensions" \
             "Comparing HEAD against v0.1.0" \

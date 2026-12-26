@@ -5,9 +5,9 @@
 # repos) so the check logic and bundled script live in one place rather than
 # being duplicated per repo.
 #
-# Caller pins a ref (e.g. @v0) and this workflow self-checks-out the exact
-# commit SHA of THIS workflow file (via github.job_workflow_sha) so the
-# workflow YAML and the bundled script never drift.
+# Caller pins a ref (e.g. @v0) and this workflow checks out its script at its
+# own commit (job.workflow_sha), so the ref pins the script too. The run fails
+# if that commit can't be resolved.
 name: Plugin Version Check
 
 on:
@@ -24,7 +24,7 @@ on:
         type: string
         default: "plugins"
       base-ref:
-        description: "Git ref to compare against. Defaults to the PR base SHA on pull_request events, or HEAD~1 on push events."
+        description: "Git ref to compare against. Defaults to the PR base SHA on pull_request events, or HEAD~1 on push events (an empty tree for the first commit). The check fails if the ref does not exist."
         required: false
         type: string
         default: ""
@@ -49,16 +49,30 @@ jobs:
           fetch-depth: 0
 
       - name: Checkout claude-plugin-actions scripts
-        # github.job_workflow_sha is the exact commit SHA of THIS reusable
-        # workflow file. github.workflow_ref points at the CALLER's workflow,
-        # so we can't use it to self-checkout. SHA pinning also guarantees
-        # bit-for-bit consistency between the workflow YAML and the script.
+        # job.workflow_sha is the commit of THIS reusable workflow file;
+        # github.workflow_sha is the CALLER's.
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: jedwards1230/claude-plugin-actions
-          ref: ${{ github.job_workflow_sha }}
+          ref: ${{ job.workflow_sha }}
           path: .claude-plugin-actions
           fetch-depth: 1
+
+      # An empty ref makes checkout fall back to the default branch, so check.
+      # ^{commit} because the SHA is the tag object when a caller pins an
+      # annotated tag such as v0.
+      - name: Verify the script's commit
+        env:
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+        run: |
+          cd .claude-plugin-actions
+          SCRIPT_SHA=$(git rev-parse HEAD)
+          WANT=$(git rev-parse --quiet --verify "${WORKFLOW_SHA}^{commit}") || true
+          if [[ "$SCRIPT_SHA" != "$WANT" ]]; then
+            echo "::error::Script is at ${SCRIPT_SHA}, but this workflow is at '${WORKFLOW_SHA}'"
+            exit 2
+          fi
+          echo "Script commit: ${SCRIPT_SHA}"
 
       - name: Resolve base ref
         id: base
@@ -71,8 +85,11 @@ jobs:
             BASE="$INPUT_BASE_REF"
           elif [[ "$EVENT_NAME" == "pull_request" ]]; then
             BASE="$PR_BASE_SHA"
-          else
+          elif git rev-parse --quiet --verify HEAD~1 > /dev/null; then
             BASE="HEAD~1"
+          else
+            # First commit: compare against the empty tree
+            BASE=$(git hash-object -t tree /dev/null)
           fi
           echo "ref=${BASE}" >> "$GITHUB_OUTPUT"
           echo "Comparing HEAD against ${BASE}"

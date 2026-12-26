@@ -10,11 +10,13 @@ Reusable GitHub Actions workflows for Claude Code plugin marketplaces. Consumers
 .github/
   workflows/
     check-plugin-versions.yml   # Reusable workflow (consumed via workflow_call)
-    ci.yml                      # CI: shellcheck + smoke test of the bundled script
+    ci.yml                      # CI: shellcheck, script smoke test, reusable workflow call
     release.yml                 # Release: semver tagging + moving-tag fast-forward
   dependabot.yml                # Weekly action-version bump PRs
 scripts/
   check-plugin-versions.sh     # Check logic — the consumer contract
+  smoke-test.sh                # Accept and reject cases for the check; runs locally and in CI
+tests/marketplace/             # Fixture marketplace for CI's reusable workflow call
 CHANGELOG.md                   # Points to GitHub Releases; versioning policy
 ```
 
@@ -57,7 +59,8 @@ Inputs: `marketplace-path`, `plugins-dir`, `base-ref`, `post-pr-comment` (all op
 
 `ci.yml` runs on every push and PR to `main`:
 - **shellcheck** — lints `scripts/` via `ludeeus/action-shellcheck`
-- **smoke test** — builds a temporary fixture git repo and exercises the script against three cases: missing bump (expect fail), proper bump (expect pass), no plugin changes (expect pass)
+- **smoke test** — runs `scripts/smoke-test.sh`: every reject case must exit exactly 1 with its message
+- **reusable workflow** — calls `check-plugin-versions.yml` with custom paths and comments off against `tests/marketplace/`, then checks the job log and steps to confirm the inputs took effect
 
 ## Releases
 

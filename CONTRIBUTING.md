@@ -5,15 +5,21 @@ This repo ships a reusable GitHub Actions workflow and companion bash script for
 ## Prerequisites
 
 - [shellcheck](https://www.shellcheck.net/) (v0.9+) — to lint shell scripts locally
+- [jq](https://jqlang.org/) — used by the script and its smoke test
 
 ## Build, test & lint
 
 ```bash
-# Lint the bundled script (mirrors the Shellcheck CI job)
-shellcheck scripts/check-plugin-versions.sh
+# Lint the scripts (mirrors the Shellcheck CI job)
+shellcheck scripts/*.sh
+
+# Run the check against throwaway git repos (the Script smoke test CI job)
+./scripts/smoke-test.sh
 ```
 
-The full smoke test (three fixture-based cases) runs in CI only; see the `smoke-test` job in `.github/workflows/ci.yml` for the script logic.
+When you change a rule in `check-plugin-versions.sh`, add or update its case in `smoke-test.sh`. Each case asserts the exact exit code and message.
+
+CI also calls `check-plugin-versions.yml` itself, with custom paths and PR comments off, against the fixture in `tests/marketplace/`. It uses the workflow file and script from your PR. It covers a passing check only, because a rejected one would turn the CI run red, and it can't show which script version a caller in another repo gets.
 
 ## Documentation
 
@@ -21,7 +27,7 @@ Keep documentation current as part of the change, not as a follow-up — update 
 
 ## Before you open a PR
 
-- Make sure all CI checks pass locally first — run shellcheck before pushing.
+- Make sure all CI checks pass locally first — run shellcheck and the smoke test before pushing.
 
 ## Branching & commits
 

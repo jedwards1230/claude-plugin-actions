@@ -39,8 +39,9 @@ jobs:
         - Version comparison logic: does `==` string equality correctly detect an unchanged
           semver, or are there edge cases (leading zeros, whitespace, empty string) where
           it gives a false pass or false fail?
-        - `get_changed_plugins`: the three-dot diff (`base...HEAD`) vs two-dot diff —
-          is it correct for PR contexts where HEAD is the merge-commit preview?
+        - `resolve_diff_base`: diffs from the merge base, or from the ref itself when
+          there is none — is it correct for PR contexts where HEAD is the merge-commit
+          preview, and does every unresolvable ref exit 2?
         - `jq` expressions: `.plugins[]?`, `select(has("version"))`, `.version // empty` —
           are these resilient to malformed/missing JSON fields, or can they silently
           swallow errors?
@@ -57,8 +58,8 @@ jobs:
           call sites.
 
         **Workflow YAML correctness (`.github/workflows/check-plugin-versions.yml`)**
-        - The `github.job_workflow_sha` self-checkout trick: verify the expression is
-          correct and will resolve to the reusable workflow's commit, not the caller's.
+        - The script checkout at `job.workflow_sha`: it must run the reusable workflow's
+          own commit, and the run must fail rather than fall back to `main`.
         - `if: always() && ...` guard on the PR-comment step — does `always()` interact
           correctly with a prior step's failure to ensure the comment still posts?
         - The `gh api` comment-deletion loop: does piping into `while read` inside a

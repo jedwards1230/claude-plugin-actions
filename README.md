@@ -4,7 +4,7 @@
 ![CI](https://img.shields.io/github/actions/workflow/status/jedwards1230/claude-plugin-actions/ci.yml?branch=main&style=flat-square&label=ci)
 ![License](https://img.shields.io/github/license/jedwards1230/claude-plugin-actions?style=flat-square)
 
-Reusable GitHub Actions workflows for [Claude Code plugin marketplaces](https://code.claude.com/docs/en/plugin-marketplaces).
+Reusable GitHub Actions workflows and actions for [Claude Code plugin marketplaces](https://code.claude.com/docs/en/plugin-marketplaces).
 
 ## Workflows
 
@@ -63,6 +63,33 @@ To run the same checks locally before pushing:
 git clone https://github.com/jedwards1230/claude-plugin-actions /tmp/claude-plugin-actions
 bash /tmp/claude-plugin-actions/scripts/check-plugin-versions.sh origin/main
 ```
+
+## Actions
+
+### `check-skill-evals`
+
+Fails when a plugin skill has no trigger evals. It reads files only and never runs a model. For every `plugins/<name>/skills/<skill>/SKILL.md`, the plugin's `evals/` (the layout [`claude plugin eval`](https://code.claude.com/docs/en/plugins-reference) reads) must hold:
+
+- at least one case that expects the skill to load
+- at least one near-miss case that expects it not to load
+
+A case is a directory with a `prompt.md` and `graders/*.md`. Its grader decides which kind it is, not its name:
+
+```yaml
+type: tool_used
+tool: Skill
+input_match: '"skill"\s*:\s*"(?:[\w-]+:)?my-skill"' # must match this skill, not any skill
+max: 0 # near-miss only
+```
+
+`case.yaml` files are not read. Run it as a step after checkout; `plugins-dir` is the only input (default `plugins`):
+
+```yaml
+- uses: actions/checkout@v7
+- uses: jedwards1230/claude-plugin-actions/check-skill-evals@v0
+```
+
+To run it locally, clone as above and run `python3 /tmp/claude-plugin-actions/scripts/check-skill-evals.py` from the marketplace repo root.
 
 ## Version pinning
 

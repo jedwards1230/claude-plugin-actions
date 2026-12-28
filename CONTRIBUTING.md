@@ -1,11 +1,12 @@
 # Contributing to claude-plugin-actions
 
-This repo ships a reusable GitHub Actions workflow and companion bash script for Claude Code plugin marketplace version hygiene. All changes go through the workflow below.
+This repo ships a reusable GitHub Actions workflow for Claude Code plugin marketplace version hygiene and an action that requires skill evals, each with its script. All changes go through the workflow below.
 
 ## Prerequisites
 
 - [shellcheck](https://www.shellcheck.net/) (v0.9+) — to lint shell scripts locally
-- [jq](https://jqlang.org/) — used by the script and its smoke test
+- [jq](https://jqlang.org/) — used by the version check and its smoke test
+- `python3` — runs the skill evals check (stdlib only)
 
 ## Build, test & lint
 
@@ -13,11 +14,12 @@ This repo ships a reusable GitHub Actions workflow and companion bash script for
 # Lint the scripts (mirrors the Shellcheck CI job)
 shellcheck scripts/*.sh
 
-# Run the check against throwaway git repos (the Script smoke test CI job)
+# Run the checks against throwaway repos (the Script smoke test CI job)
 ./scripts/smoke-test.sh
+./scripts/smoke-test-skill-evals.sh
 ```
 
-When you change a rule in `check-plugin-versions.sh`, add or update its case in `smoke-test.sh`. Each case asserts the exact exit code and message.
+When you change a rule in `check-plugin-versions.sh` or `check-skill-evals.py`, add or update its case in `smoke-test.sh` or `smoke-test-skill-evals.sh`. Each case asserts the exact exit code and message.
 
 CI also calls `check-plugin-versions.yml` itself, with custom paths and PR comments off, against the fixture in `tests/marketplace/`. It uses the workflow file and script from your PR. It covers a passing check only, because a rejected one would turn the CI run red. The call also runs inside this repo, so if you change how the workflow checks out its script, try it from another repo: pin a caller to your commit on a temporary branch and check that its log shows `Script commit:` with that SHA.
 

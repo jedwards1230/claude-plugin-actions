@@ -73,9 +73,11 @@ def has_evals(plugin, skill_md):
 
 
 def main(args):
-    root = pathlib.Path(args[0] if args else "plugins")
-    if len(args) > 1 or not root.is_dir():
-        print(f"::error::Usage: check-skill-evals.py [plugins-dir] ('{root}' must be a directory)")
+    plugins_dir = args[0] if args else "plugins"
+    root = pathlib.Path(plugins_dir)
+    # Path("") is the current directory, which would pass with no skills found.
+    if len(args) > 1 or not plugins_dir or not root.is_dir():
+        print(f"::error::Usage: check-skill-evals.py [plugins-dir] ('{plugins_dir}' must be a directory)")
         return 2
     skills = sorted(root.glob("*/skills/*/SKILL.md"))
     failed = 0

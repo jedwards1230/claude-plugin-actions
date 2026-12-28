@@ -109,6 +109,7 @@ expect "accepts a plugin with no skills" 0 "0 skill(s) checked"
 mv plugins extensions
 expect "accepts a custom plugins dir" 0 "0 skill(s) checked" extensions
 expect "reports a missing plugins dir as 2" 2 "'plugins' must be a directory"
+expect "reports an empty plugins dir as 2" 2 "'' must be a directory" ""
 
 if [[ "$FAILURES" -gt 0 ]]; then
     echo "${FAILURES} case(s) failed"

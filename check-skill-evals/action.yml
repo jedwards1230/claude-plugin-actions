@@ -1,0 +1,15 @@
+name: Check skill evals
+description: Fail when a plugin skill has no eval case that expects it to load, or no near-miss case. Runs no model.
+inputs:
+  plugins-dir:
+    description: Directory containing plugin subdirectories
+    required: false
+    default: plugins
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PLUGINS_DIR: ${{ inputs.plugins-dir }}
+      # The runner fetches this whole repo at the pinned ref, so the pin covers the script.
+      run: python3 "$GITHUB_ACTION_PATH/../scripts/check-skill-evals.py" "$PLUGINS_DIR"

@@ -1,6 +1,7 @@
-# Validates the bundled script and the reusable workflow (the consumer contract)
-# on every push and PR: shellcheck, a smoke test of the script's accept and
-# reject cases, and a call of check-plugin-versions.yml against tests/marketplace.
+# Validates the bundled scripts, the reusable workflow and the check-skill-evals
+# action (the consumer contract) on every push and PR: shellcheck, smoke tests of
+# the scripts' accept and reject cases, and a run of the workflow and the action
+# against tests/marketplace.
 
 name: CI
 
@@ -38,6 +39,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: ./scripts/smoke-test.sh
+      - run: ./scripts/smoke-test-skill-evals.sh
+      - name: Run the check-skill-evals action
+        uses: ./check-skill-evals
+        with:
+          plugins-dir: tests/marketplace/extensions
 
   # Calls the workflow the way a consumer does, using this commit's workflow file
   # and script.

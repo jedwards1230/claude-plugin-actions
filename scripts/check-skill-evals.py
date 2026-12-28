@@ -12,7 +12,7 @@ prompt.md and graders/*.md. Its graders decide which kind it is, not its name:
     max: 0                                                 # near-miss only
 
 Usage: check-skill-evals.py [plugins-dir]   (default: plugins)
-Exit codes: 0 = pass, 1 = a skill lacks evals, 2 = usage error.
+Exit codes: 0 = pass, 1 = a skill lacks evals, 2 = usage error or no plugins found.
 """
 
 import pathlib
@@ -22,9 +22,10 @@ import sys
 
 def read(path):
     """Return a Markdown file's top-level frontmatter scalars and its body."""
-    match = re.match(r"---\n(.*?)\n---[ \t]*(?:\n|$)(.*)", path.read_text(encoding="utf-8"), re.DOTALL)
+    text = path.read_text(encoding="utf-8")
+    match = re.match(r"---\n(.*?)\n---[ \t]*(?:\n|$)(.*)", text, re.DOTALL)
     if not match:
-        return {}, ""
+        return {}, text.strip()
     fields = {}
     for line in match[1].splitlines():
         key, colon, value = line.partition(":")
@@ -73,11 +74,14 @@ def has_evals(plugin, skill_md):
 
 
 def main(args):
+    if len(args) > 1:
+        print("::error::Usage: check-skill-evals.py [plugins-dir]")
+        return 2
     plugins_dir = args[0] if args else "plugins"
     root = pathlib.Path(plugins_dir)
-    # Path("") is the current directory, which would pass with no skills found.
-    if len(args) > 1 or not plugins_dir or not root.is_dir():
-        print(f"::error::Usage: check-skill-evals.py [plugins-dir] ('{plugins_dir}' must be a directory)")
+    # A wrong directory has no skills either, so it would pass.
+    if not any(root.glob("*/.claude-plugin/plugin.json")):
+        print(f"::error::No plugins found in '{plugins_dir}' (<plugin>/.claude-plugin/plugin.json)")
         return 2
     skills = sorted(root.glob("*/skills/*/SKILL.md"))
     failed = 0

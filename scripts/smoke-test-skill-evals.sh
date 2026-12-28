@@ -32,7 +32,8 @@ add_case() {
 # Start a fresh plugin "foo" with skill "bar", one case that expects it and one near-miss
 new_plugin() {
     cd "$(mktemp -d "$TMP/repo.XXXXXX")"
-    mkdir -p plugins/foo/skills/bar
+    mkdir -p plugins/foo/skills/bar plugins/foo/.claude-plugin
+    echo '{"name": "foo", "version": "0.1.0"}' > plugins/foo/.claude-plugin/plugin.json
     printf -- '---\nname: bar\ndescription: x\n---\nBody\n' > plugins/foo/skills/bar/SKILL.md
     add_case loads bar
     add_case near-miss bar "arm: both" "min: 0" "max: 0"
@@ -90,6 +91,10 @@ new_plugin
 expect "ignores a case with no prompt" 1 "$NO_FIRE"
 
 new_plugin
+echo "Do the thing." > plugins/foo/evals/loads/prompt.md
+expect "accepts a prompt with no frontmatter" 0 "ok: foo:bar"
+
+new_plugin
 add_case loads '(bar'
 expect "ignores an invalid input_match" 1 "$NO_FIRE"
 
@@ -108,8 +113,9 @@ expect "accepts a plugin with no skills" 0 "0 skill(s) checked"
 
 mv plugins extensions
 expect "accepts a custom plugins dir" 0 "0 skill(s) checked" extensions
-expect "reports a missing plugins dir as 2" 2 "'plugins' must be a directory"
-expect "reports an empty plugins dir as 2" 2 "'' must be a directory" ""
+expect "reports a missing plugins dir as 2" 2 "No plugins found in 'plugins'"
+expect "reports an empty plugins dir as 2" 2 "No plugins found in ''" ""
+expect "reports a plugins dir one level off as 2" 2 "No plugins found in 'extensions/foo'" extensions/foo
 
 if [[ "$FAILURES" -gt 0 ]]; then
     echo "${FAILURES} case(s) failed"
